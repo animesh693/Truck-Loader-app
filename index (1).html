@@ -1,0 +1,1727 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Truck Loading Manager</title>
+    
+    <!-- PWA Settings for Mobile -->
+    <meta name="theme-color" content="#4f46e5">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="TruckMgr">
+    
+    <!-- App Icon (Base64 Truck Icon) -->
+    <link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Cpath fill='%234f46e5' d='M464 256h-80v-64c0-35.3-28.7-64-64-64h-8c-13.3 0-24-10.7-24-24V68c0-24.3-19.7-44-44-44H76c-24.3 0-44 19.7-44 44v304c0 24.3 19.7 44 44 44h24c0 30.9 25.1 56 56 56s56-25.1 56-56h104c0 30.9 25.1 56 56 56s56-25.1 56-56h28c15.5 0 28-12.5 28-28v-96c0-15.5-12.5-28-28-28zM156 428c-11 0-20-9-20-20s9-20 20-20 20 9 20 20-9 20-20 20zm272 0c-11 0-20-9-20-20s9-20 20-20 20 9 20 20-9 20-20 20zm48-132h-40v-80h32c4.4 0 8 3.6 8 8v72z'/%3E%3C/svg%3E">
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Cpath fill='%234f46e5' d='M464 256h-80v-64c0-35.3-28.7-64-64-64h-8c-13.3 0-24-10.7-24-24V68c0-24.3-19.7-44-44-44H76c-24.3 0-44 19.7-44 44v304c0 24.3 19.7 44 44 44h24c0 30.9 25.1 56 56 56s56-25.1 56-56h104c0 30.9 25.1 56 56 56s56-25.1 56-56h28c15.5 0 28-12.5 28-28v-96c0-15.5-12.5-28-28-28zM156 428c-11 0-20-9-20-20s9-20 20-20 20 9 20 20-9 20-20 20zm272 0c-11 0-20-9-20-20s9-20 20-20 20 9 20 20-9 20-20 20zm48-132h-40v-80h32c4.4 0 8 3.6 8 8v72z'/%3E%3C/svg%3E">
+
+    <!-- Tailwind CSS for styling -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- html2pdf for PDF generation -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+    <!-- Google Fonts: Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Custom Styles -->
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            -webkit-tap-highlight-color: transparent; /* Remove tap highlight on mobile */
+        }
+        /* Simple animation for new items */
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(-10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .new-item {
+            animation: fadeIn 0.3s ease-out;
+        }
+        /* Style for editable inputs in the table */
+        .editable-input {
+            background-color: transparent;
+            border: none;
+            width: 100%;
+            padding: 4px 4px; /* Larger tap area */
+            border-radius: 4px;
+            transition: background-color 0.2s, box-shadow 0.2s;
+        }
+        .editable-input:focus {
+            outline: none;
+            background-color: white;
+            box-shadow: 0 0 0 2px rgba(99, 102, 241, 0.5); /* focus:ring-indigo-500 */
+        }
+        .tab-active {
+            border-color: #4f46e5; /* indigo-600 */
+            background-color: #4f46e5;
+            color: white;
+        }
+        
+        /* Mobile Optimizations */
+        input[type="number"], input[type="text"], textarea, select {
+            font-size: 16px !important; /* Prevents iOS zoom on focus */
+        }
+        button {
+            touch-action: manipulation; /* Improves touch response */
+        }
+
+        @media print {
+            body * {
+                visibility: hidden;
+            }
+            #summaryPage, #summaryPage *, #billModal, #billModal *, #bharaiModal, #bharaiModal *, #karigaarModal, #karigaarModal *, #historyDetailContent, #historyDetailContent * {
+                visibility: visible;
+            }
+            #summaryPage, #billModal, #bharaiModal, #karigaarModal, #historyDetailModal {
+                position: absolute;
+                left: 0;
+                top: 0;
+                width: 100%;
+            }
+            /* Hide controls in modals during print */
+            #startNewLoadBtn, #printBtn, #downloadPdfBtn, #renameModal, #bharaiBtn, #billBtn, #karigaarBtnOnReport, #saveHistoryBtn,
+            #billModal .no-print, #bharaiModal .no-print, #karigaarModal .no-print, #startNewPageBtn, #mainNav, #historyBtn, #historyModal, #historyDetailModal .no-print, #installAppBtn {
+                display: none;
+            }
+        }
+    </style>
+</head>
+<body class="bg-gray-100 text-gray-800">
+
+    <!-- Rename Modal -->
+    <div id="renameModal" class="hidden fixed inset-0 bg-gray-600 bg-opacity-50 overflow-y-auto h-full w-full z-50">
+        <div class="relative top-20 mx-auto p-5 border w-96 shadow-lg rounded-md bg-white">
+            <div class="mt-3 text-center">
+                <h3 class="text-lg leading-6 font-medium text-gray-900">Rename Section</h3>
+                <div class="mt-2 px-7 py-3">
+                    <input type="text" id="renameInput" class="w-full px-3 py-2 text-gray-700 border rounded-lg focus:outline-none" placeholder="Enter new name"/>
+                </div>
+                <div class="items-center px-4 py-3">
+                    <button id="cancelRename" class="px-4 py-2 bg-gray-200 text-gray-800 rounded-md hover:bg-gray-300 mr-2">Cancel</button>
+                    <button id="confirmRename" class="px-4 py-2 bg-indigo-600 text-white rounded-md hover:bg-indigo-700">Confirm</button>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- History List Modal -->
+    <div id="historyModal" class="hidden fixed inset-0 bg-gray-600 bg-opacity-50 overflow-y-auto h-full w-full z-50">
+        <div class="relative top-10 mx-auto p-5 border w-full max-w-4xl shadow-lg rounded-md bg-white">
+            <div class="flex justify-between items-center mb-4">
+                <h3 class="text-xl leading-6 font-bold text-gray-900">Load History (Google Sheets)</h3>
+                <button id="closeHistoryModal" class="text-gray-500 hover:text-gray-700">
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+                </button>
+            </div>
+            <div class="overflow-y-auto max-h-[60vh]">
+                <table class="min-w-full divide-y divide-gray-200">
+                    <thead class="bg-gray-50 sticky top-0">
+                        <tr>
+                            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Date & Time</th>
+                            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Total Items</th>
+                            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Total Sq. Ft.</th>
+                            <th class="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody id="historyListBody" class="bg-white divide-y divide-gray-200">
+                        <!-- History items will be injected here -->
+                    </tbody>
+                </table>
+                <div id="historyLoading" class="hidden py-10 text-center">
+                    <div class="inline-block animate-spin rounded-full h-8 w-8 border-b-2 border-indigo-600"></div>
+                    <p class="mt-2 text-gray-500">Fetching data from Google Sheets...</p>
+                </div>
+                <div id="historyEmpty" class="hidden py-10 text-center text-gray-500">
+                    No saved records found in Sheet.
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- History Detail Modal -->
+    <div id="historyDetailModal" class="hidden fixed inset-0 bg-gray-600 bg-opacity-50 overflow-y-auto h-full w-full z-50">
+        <div class="relative top-5 mx-auto p-5 border w-full max-w-5xl shadow-lg rounded-md bg-white">
+            <div class="flex justify-between items-center mb-4 no-print">
+                <h3 class="text-xl leading-6 font-bold text-gray-900">Historical Record</h3>
+                <div class="flex gap-2">
+                     <button id="printHistoryDetailBtn" class="bg-gray-700 text-white px-3 py-1 rounded hover:bg-gray-800 text-sm">Print</button>
+                     <button id="closeHistoryDetailModal" class="bg-gray-200 text-gray-800 px-3 py-1 rounded hover:bg-gray-300 text-sm">Close</button>
+                </div>
+            </div>
+            <div id="historyDetailContent" class="space-y-6">
+                <!-- Content injected via JS -->
+            </div>
+        </div>
+    </div>
+    
+    <!-- Bharai (Labour Cost) Modal -->
+    <div id="bharaiModal" class="hidden fixed inset-0 bg-gray-600 bg-opacity-50 overflow-y-auto h-full w-full z-50">
+        <div class="relative top-10 mx-auto p-5 border w-full max-w-4xl shadow-lg rounded-md bg-white">
+            <div class="flex justify-between items-start mb-4">
+                 <h3 class="text-xl leading-6 font-medium text-gray-900">Calculate Loading Labour Charge (Bharai)</h3>
+                 <span id="bharaiDate" class="text-sm text-gray-500"></span>
+            </div>
+            <div class="overflow-y-auto max-h-[60vh]">
+                <table class="min-w-full divide-y divide-gray-200">
+                    <thead class="bg-gray-50 sticky top-0">
+                        <tr>
+                            <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Dimensions</th>
+                            <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Total Quantity</th>
+                            <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Total Sq. Ft.</th>
+                            <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Cost per Sq. Ft.</th>
+                            <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Subtotal</th>
+                        </tr>
+                    </thead>
+                    <tbody id="bharaiTableBody" class="bg-white divide-y divide-gray-200"></tbody>
+                    <tfoot id="bharaiTableFooter" class="bg-gray-50 font-bold"></tfoot>
+                </table>
+            </div>
+            <div class="mt-4 pt-4 border-t flex justify-between items-center">
+                <span class="text-lg font-bold text-gray-900">Total Labour Charge:</span>
+                <span id="bharaiTotal" class="text-xl font-bold text-indigo-600">₹0.00</span>
+            </div>
+             <div class="mt-6">
+                <h4 class="text-lg font-semibold text-gray-800 mb-2">Sheet Details</h4>
+                <div id="bharaiSheetDetails" class="overflow-x-auto border border-gray-200 rounded-lg"></div>
+            </div>
+            <div class="text-right mt-4 pt-4 border-t no-print">
+                <span id="copyBharaiSuccessMsg" class="text-green-600 text-sm mr-4 opacity-0 transition-opacity">Copied!</span>
+                <button id="copyBharaiBtn" class="px-4 py-2 bg-blue-500 text-white rounded-md hover:bg-blue-600 mr-2">Copy for Sheets</button>
+                <button id="printBharaiBtn" class="px-4 py-2 bg-gray-700 text-white rounded-md hover:bg-gray-800 mr-2">Print Bharai</button>
+                <button id="closeBharaiModal" class="px-4 py-2 bg-gray-200 text-gray-800 rounded-md hover:bg-gray-300">Close</button>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Bill Modal -->
+    <div id="billModal" class="hidden fixed inset-0 bg-gray-600 bg-opacity-50 overflow-y-auto h-full w-full z-50">
+        <div class="relative top-10 mx-auto p-5 border w-full max-w-4xl shadow-lg rounded-md bg-white">
+            <div class="flex justify-between items-start mb-4">
+                <h3 class="text-xl leading-6 font-medium text-gray-900">Calculate Bill</h3>
+                <span id="billDate" class="text-sm text-gray-500"></span>
+            </div>
+
+            <div class="my-4 p-4 bg-gray-50 rounded-lg text-center no-print">
+                <label for="partySelector" class="block text-sm font-medium text-gray-700 mb-2">Party Name</label>
+                <div class="flex justify-center items-center gap-2">
+                    <select id="partySelector" class="w-48 text-base border-gray-300 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm rounded-md"></select>
+                    <button id="removePartyBtn" class="text-red-500 hover:text-red-700 text-sm">Remove</button>
+                </div>
+                <div class="mt-2 flex justify-center items-center gap-2">
+                    <input type="text" id="newPartyName" class="w-48 text-base border-gray-300 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm rounded-md" placeholder="Add new party...">
+                    <button id="addPartyBtn" class="text-green-500 hover:text-green-700 text-sm">Add</button>
+                </div>
+            </div>
+
+            <div class="overflow-y-auto max-h-[40vh]">
+                <table class="min-w-full divide-y divide-gray-200">
+                    <thead class="bg-gray-50 sticky top-0">
+                        <tr>
+                            <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Dimensions</th>
+                            <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Total Quantity</th>
+                            <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Total Sq. Ft.</th>
+                            <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Cost per Sq. Ft.</th>
+                            <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Subtotal</th>
+                        </tr>
+                    </thead>
+                    <tbody id="billTableBody" class="bg-white divide-y divide-gray-200"></tbody>
+                    <tfoot id="billTableFooter" class="bg-gray-50 font-bold"></tfoot>
+                </table>
+            </div>
+            <div class="mt-4 pt-4 border-t space-y-2">
+                <div class="flex justify-between items-center">
+                    <span class="text-lg font-medium text-gray-700">Bill Subtotal:</span>
+                    <span id="billSubtotal" class="text-xl font-medium text-gray-900">₹0.00</span>
+                </div>
+                <div class="flex justify-between items-center">
+                    <span class="text-lg font-medium text-gray-700">Bharai (Labour Charge):</span>
+                    <span id="billBharaiCharge" class="text-xl font-medium text-gray-900">₹0.00</span>
+                </div>
+                 <div class="flex justify-between items-center">
+                    <span class="text-lg font-medium text-gray-700">GST:</span>
+                    <input type="number" id="gstInput" oninput="calculateBillTotal()" class="editable-input w-24 text-right" placeholder="₹ Amount">
+                </div>
+                <div class="flex justify-between items-center pt-2 border-t mt-2">
+                    <span class="text-lg font-bold text-gray-900">Grand Total:</span>
+                    <span id="billGrandTotal" class="text-xl font-bold text-teal-600">₹0.00</span>
+                </div>
+            </div>
+            
+            <div class="mt-6">
+                <h4 class="text-lg font-semibold text-gray-800 mb-2">Sheet Details</h4>
+                <div id="billSheetDetails" class="overflow-x-auto border border-gray-200 rounded-lg"></div>
+            </div>
+
+            <div class="text-right mt-4 pt-4 border-t no-print">
+                <span id="copySuccessMsg" class="text-green-600 text-sm mr-4 opacity-0 transition-opacity">Copied!</span>
+                <button id="copyBillBtn" class="px-4 py-2 bg-blue-500 text-white rounded-md hover:bg-blue-600 mr-2">Copy for Sheets</button>
+                <button id="printBillBtn" class="px-4 py-2 bg-gray-700 text-white rounded-md hover:bg-gray-800 mr-2">Print Bill</button>
+                <button id="closeBillModal" class="px-4 py-2 bg-gray-200 text-gray-800 rounded-md hover:bg-gray-300">Close</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Main Navigation -->
+    <nav id="mainNav" class="bg-white shadow-md mb-4 sticky top-0 z-40">
+        <div class="container mx-auto px-4">
+            <div class="flex justify-center">
+                <button id="truckLoaderTab" class="py-4 px-6 block hover:text-indigo-500 focus:outline-none border-b-2 font-medium tab-active">Truck Loading</button>
+                <button id="karigaarTab" class="py-4 px-6 block hover:text-purple-500 focus:outline-none border-b-2 font-medium border-transparent">Karigaar</button>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Truck Loader Page -->
+    <div id="truckLoaderPage" class="container mx-auto p-4 sm:p-6 lg:p-8 max-w-7xl pb-24">
+        <header class="mb-8 flex flex-col md:flex-row justify-between items-center relative">
+            <div class="text-center md:text-left">
+                <h1 class="text-4xl font-bold text-gray-900">Truck Loading Manager</h1>
+                <p class="text-lg text-gray-600 mt-2">Track products by Sheet and Up for efficient loading.</p>
+            </div>
+            <div class="flex gap-2 mt-4 md:mt-0">
+                <button id="historyBtn" class="bg-gray-600 text-white font-semibold py-2 px-4 rounded-lg shadow-md hover:bg-gray-700 focus:outline-none transition-colors duration-200 flex items-center gap-2">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+                    History
+                </button>
+                <button id="startNewPageBtn" class="bg-indigo-500 text-white font-semibold py-2 px-4 rounded-lg shadow-md hover:bg-indigo-600 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500 transition-colors duration-200">New Page</button>
+            </div>
+        </header>
+
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+            <div class="lg-col-span-1">
+                <div class="bg-white p-6 rounded-2xl shadow-lg sticky top-24">
+                    <h2 class="text-2xl font-semibold mb-4 border-b pb-3">Manage Products</h2>
+                    <div class="my-4">
+                        <label for="layerSelector" class="block text-sm font-medium text-gray-700">Target Section</label>
+                        <div class="mt-1 flex rounded-md shadow-sm">
+                            <select id="layerSelector" class="block w-full pl-3 pr-10 py-2 text-base border-gray-300 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm rounded-l-md"></select>
+                            <button id="renameLayerBtn" class="relative -ml-px inline-flex items-center space-x-2 px-4 py-2 border border-gray-300 text-sm font-medium rounded-r-md text-gray-700 bg-gray-50 hover:bg-gray-100 focus:outline-none focus:ring-1 focus:ring-indigo-500 focus:border-indigo-500">
+                                <span>Rename</span>
+                            </button>
+                        </div>
+                    </div>
+                    <form id="addProductForm" class="space-y-4">
+                        <div>
+                            <label for="productQuantity" class="block text-sm font-medium text-gray-700">Number of Products</label>
+                            <input type="number" id="productQuantity" min="1" placeholder="50" required class="mt-1 block w-full px-3 py-2 bg-white border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm">
+                        </div>
+                        <div class="grid grid-cols-2 gap-4">
+                            <div>
+                                <label for="productLength" class="block text-sm font-medium text-gray-700">Length (ft)</label>
+                                <input type="number" id="productLength" min="0" step="any" placeholder="10" required class="mt-1 block w-full px-3 py-2 bg-white border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm">
+                            </div>
+                            <div>
+                                <label for="productWidth" class="block text-sm font-medium text-gray-700">Width (ft)</label>
+                                <input type="number" id="productWidth" min="0" step="any" placeholder="8" required class="mt-1 block w-full px-3 py-2 bg-white border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm">
+                            </div>
+                        </div>
+                        <div>
+                            <label for="productNote" class="block text-sm font-medium text-gray-700">Note (Optional)</label>
+                            <textarea id="productNote" placeholder="e.g., Fragile, load last" rows="2" class="mt-1 block w-full px-3 py-2 bg-white border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm"></textarea>
+                        </div>
+                        <button type="submit" class="w-full bg-indigo-600 text-white font-semibold py-2 px-4 rounded-lg shadow-md hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500 transition-colors duration-200">Add Products</button>
+                    </form>
+                    <hr class="my-6">
+                    <div class="space-y-3">
+                        <button id="addNewLayerBtn" class="w-full bg-green-500 text-white font-semibold py-2 px-4 rounded-lg shadow-md hover:bg-green-600 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-green-500 transition-colors duration-200">Add New Section</button>
+                        <button id="finishBtn" class="w-full bg-blue-600 text-white font-semibold py-2 px-4 rounded-lg shadow-md hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 transition-colors duration-200">Finish & View Summary</button>
+                    </div>
+                </div>
+            </div>
+            <div id="layersContainer" class="lg:col-span-2 space-y-6"></div>
+        </div>
+        <footer class="mt-12 bg-white p-6 rounded-2xl shadow-lg">
+            <h2 class="text-2xl font-semibold mb-4">Sheet Summary</h2>
+            <div id="summaryStats" class="grid grid-cols-2 md:grid-cols-4 gap-4 text-center"></div>
+            <div class="mt-8">
+                <h3 class="text-xl font-semibold mb-4">Dimension Summary</h3>
+                <div class="overflow-x-auto border border-gray-200 rounded-lg">
+                    <table class="min-w-full divide-y divide-gray-200">
+                        <thead class="bg-gray-50">
+                            <tr>
+                                <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Dimensions (LxW)</th>
+                                <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Total Quantity</th>
+                            </tr>
+                        </thead>
+                        <tbody id="dimensionSummaryBody" class="bg-white divide-y divide-gray-200"></tbody>
+                    </table>
+                </div>
+            </div>
+            <div class="mt-8">
+                <h3 class="text-xl font-semibold mb-4">Notes Summary</h3>
+                <div class="overflow-x-auto border border-gray-200 rounded-lg">
+                    <table class="min-w-full divide-y divide-gray-200">
+                        <thead class="bg-gray-50">
+                            <tr>
+                                <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Section</th>
+                                <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Dimensions (LxW)</th>
+                                <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Quantity</th>
+                                <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Note</th>
+                            </tr>
+                        </thead>
+                        <tbody id="notesSummaryBody" class="bg-white divide-y divide-gray-200"></tbody>
+                    </table>
+                </div>
+            </div>
+        </footer>
+    </div>
+
+    <!-- Karigaar Page -->
+    <div id="karigaarPage" class="hidden container mx-auto p-4 sm:p-6 lg:p-8 max-w-7xl pb-24">
+        <header class="mb-8 text-center relative">
+            <h1 class="text-4xl font-bold text-gray-900">Karigaar Work Manager</h1>
+            <p id="karigaarPageDate" class="text-lg text-gray-600 mt-2"></p>
+            <button id="startNewKarigaarPageBtn" class="absolute top-0 right-0 bg-purple-500 text-white font-semibold py-2 px-4 rounded-lg shadow-md hover:bg-purple-600 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-purple-500 transition-colors duration-200">New Karigaar Page</button>
+        </header>
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+            <div class="lg-col-span-1">
+                <div class="bg-white p-6 rounded-2xl shadow-lg sticky top-24">
+                    <h2 class="text-2xl font-semibold mb-4 border-b pb-3">Manage Work</h2>
+                    <div class="my-4">
+                        <label for="karigaarNameSelector" class="block text-sm font-medium text-gray-700">Karigaar Name</label>
+                        <div class="mt-1 flex rounded-md shadow-sm">
+                            <select id="karigaarNameSelector" class="block w-full pl-3 pr-10 py-2 text-base border-gray-300 focus:outline-none focus:ring-purple-500 focus:border-purple-500 sm:text-sm rounded-l-md"></select>
+                            <button id="removeKarigaarBtn" class="relative -ml-px inline-flex items-center space-x-2 px-4 py-2 border border-gray-300 text-sm font-medium rounded-r-md text-gray-700 bg-gray-50 hover:bg-gray-100 focus:outline-none focus:ring-1 focus:ring-purple-500 focus:border-purple-500">
+                                <span>Remove</span>
+                            </button>
+                        </div>
+                         <div class="mt-2 flex items-center gap-2">
+                            <input type="text" id="newKarigaarName" class="w-full text-base border-gray-300 focus:outline-none focus:ring-purple-500 focus:border-purple-500 sm:text-sm rounded-md" placeholder="Add new Karigaar...">
+                            <button id="addKarigaarBtn" class="px-3 py-1 bg-green-500 text-white rounded-md text-sm">Add</button>
+                        </div>
+                    </div>
+                    <hr class="my-4">
+                    <div class="my-4">
+                        <label for="karigaarSectionSelector" class="block text-sm font-medium text-gray-700">Target Section</label>
+                        <div class="mt-1 flex rounded-md shadow-sm">
+                            <select id="karigaarSectionSelector" class="block w-full pl-3 pr-10 py-2 text-base border-gray-300 focus:outline-none focus:ring-purple-500 focus:border-purple-500 sm:text-sm rounded-l-md"></select>
+                            <button id="renameKarigaarSectionBtn" class="relative -ml-px inline-flex items-center space-x-2 px-4 py-2 border border-gray-300 text-sm font-medium rounded-r-md text-gray-700 bg-gray-50 hover:bg-gray-100 focus:outline-none focus:ring-1 focus:ring-purple-500 focus:border-purple-500">
+                                <span>Rename</span>
+                            </button>
+                        </div>
+                    </div>
+                    <form id="addKarigaarProductForm" class="space-y-4">
+                        <div>
+                            <label for="karigaarProductQuantity" class="block text-sm font-medium text-gray-700">Number of Products</label>
+                            <input type="number" id="karigaarProductQuantity" min="1" placeholder="50" required class="mt-1 block w-full px-3 py-2 bg-white border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-purple-500 focus:border-purple-500 sm:text-sm">
+                        </div>
+                        <div class="grid grid-cols-2 gap-4">
+                            <div>
+                                <label for="karigaarProductLength" class="block text-sm font-medium text-gray-700">Length (ft)</label>
+                                <input type="number" id="karigaarProductLength" min="0" step="any" placeholder="10" required class="mt-1 block w-full px-3 py-2 bg-white border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-purple-500 focus:border-purple-500 sm:text-sm">
+                            </div>
+                            <div>
+                                <label for="karigaarProductWidth" class="block text-sm font-medium text-gray-700">Width (ft)</label>
+                                <input type="number" id="karigaarProductWidth" min="0" step="any" placeholder="8" required class="mt-1 block w-full px-3 py-2 bg-white border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-purple-500 focus:border-purple-500 sm:text-sm">
+                            </div>
+                        </div>
+                        <button type="submit" class="w-full bg-purple-600 text-white font-semibold py-2 px-4 rounded-lg shadow-md hover:bg-purple-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-purple-500 transition-colors duration-200">Add Work</button>
+                    </form>
+                    <hr class="my-6">
+                    <button id="addNewKarigaarSectionBtn" class="w-full bg-green-500 text-white font-semibold py-2 px-4 rounded-lg shadow-md hover:bg-green-600 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-green-500 transition-colors duration-200">Add New Section</button>
+                </div>
+            </div>
+            <div id="karigaarLayersContainer" class="lg:col-span-2 space-y-6"></div>
+        </div>
+        <footer class="mt-12 bg-white p-6 rounded-2xl shadow-lg">
+            <h2 class="text-2xl font-semibold mb-4">Karigaar Work Summary</h2>
+            <div id="karigaarSummaryStats" class="grid grid-cols-2 md:grid-cols-4 gap-4 text-center"></div>
+            <div class="mt-8">
+                <h3 class="text-xl font-semibold mb-4">Dimension Summary</h3>
+                <div class="overflow-x-auto border border-gray-200 rounded-lg">
+                    <table class="min-w-full divide-y divide-gray-200">
+                        <thead class="bg-gray-50">
+                            <tr>
+                                <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Dimensions (LxW)</th>
+                                <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Total Quantity</th>
+                            </tr>
+                        </thead>
+                        <tbody id="karigaarDimensionSummaryBody" class="bg-white divide-y divide-gray-200"></tbody>
+                    </table>
+                </div>
+            </div>
+            <div class="mt-8">
+                <h3 class="text-xl font-semibold mb-4">Total Square Foot Summary</h3>
+                 <div class="grid grid-cols-1 md:grid-cols-2 gap-4 text-center">
+                    <div class="bg-gray-100 p-4 rounded-lg">
+                        <p class="text-sm font-medium text-gray-500">Badi (Length > 3.5ft)</p>
+                        <p id="karigaarBadiTotal" class="text-2xl font-bold">0.00 ft²</p>
+                    </div>
+                    <div class="bg-gray-100 p-4 rounded-lg">
+                        <p class="text-sm font-medium text-gray-500">Choti (Length <= 3.5ft)</p>
+                        <p id="karigaarChotiTotal" class="text-2xl font-bold">0.00 ft²</p>
+                    </div>
+                </div>
+            </div>
+        </footer>
+    </div>
+
+    <!-- Final Summary Page -->
+    <div id="summaryPage" class="hidden container mx-auto p-4 sm:p-6 lg:p-8 max-w-7xl pb-24">
+        <header class="mb-8 text-center no-print">
+            <h1 class="text-4xl font-bold text-gray-900">Final Loading Report</h1>
+            <div class="flex justify-center items-center gap-2 mb-4">
+                 <span id="syncStatus" class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-gray-100 text-gray-800">
+                    Storage: Local + Sheets History
+                 </span>
+            </div>
+            <div class="mt-4 flex flex-wrap justify-center gap-4">
+                 <button id="saveHistoryBtn" class="bg-blue-600 text-white font-semibold py-2 px-6 rounded-lg shadow-md hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 transition-colors duration-200 flex items-center gap-2">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7H5a2 2 0 00-2 2v9a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-3m-1 4l-3 3m0 0l-3-3m3 3V4"></path></svg>
+                    Save Record
+                 </button>
+                 <button id="printBtn" class="bg-gray-700 text-white font-semibold py-2 px-6 rounded-lg shadow-md hover:bg-gray-800 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-gray-500 transition-colors duration-200">Print Report</button>
+                 <button id="downloadPdfBtn" class="bg-red-600 text-white font-semibold py-2 px-6 rounded-lg shadow-md hover:bg-red-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-red-500 transition-colors duration-200">Download PDF</button>
+                 <button id="bharaiBtn" class="bg-yellow-500 text-white font-semibold py-2 px-6 rounded-lg shadow-md hover:bg-yellow-600 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-yellow-500 transition-colors duration-200">Bharai</button>
+                 <button id="billBtn" class="bg-teal-500 text-white font-semibold py-2 px-6 rounded-lg shadow-md hover:bg-teal-600 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-teal-500 transition-colors duration-200">Bill</button>
+                <button id="startNewLoadBtn" class="bg-indigo-600 text-white font-semibold py-2 px-6 rounded-lg shadow-md hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500 transition-colors duration-200">Start New Load</button>
+            </div>
+        </header>
+
+        <div class="bg-white p-6 rounded-2xl shadow-lg">
+            <h2 class="text-2xl font-semibold mb-4">Overall Summary</h2>
+            <div id="finalSummaryStats" class="grid grid-cols-2 md:grid-cols-4 gap-4 text-center"></div>
+            
+            <div class="mt-8">
+                <h3 class="text-xl font-semibold mb-4">Dimension Summary</h3>
+                <div id="finalDimensionSummaryContainer" class="overflow-x-auto border border-gray-200 rounded-lg"></div>
+            </div>
+            
+            <div class="mt-8">
+                <h3 class="text-xl font-semibold mb-4">Notes Summary</h3>
+                <div id="finalNotesSummaryContainer" class="overflow-x-auto border border-gray-200 rounded-lg"></div>
+            </div>
+
+            <hr class="my-8">
+
+            <h2 class="text-2xl font-semibold mb-4">Sheet Summary</h2>
+            <div id="finalSheetsContainer" class="space-y-6"></div>
+        </div>
+    </div>
+
+
+    <script>
+        // PWA Manifest Generation
+        const manifest = {
+            name: "Truck Loading Manager",
+            short_name: "TruckMgr",
+            start_url: ".",
+            display: "standalone",
+            background_color: "#f3f4f6",
+            theme_color: "#4f46e5",
+            icons: [
+                {
+                    src: "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Cpath fill='%234f46e5' d='M464 256h-80v-64c0-35.3-28.7-64-64-64h-8c-13.3 0-24-10.7-24-24V68c0-24.3-19.7-44-44-44H76c-24.3 0-44 19.7-44 44v304c0 24.3 19.7 44 44 44h24c0 30.9 25.1 56 56 56s56-25.1 56-56h104c0 30.9 25.1 56 56 56s56-25.1 56-56h28c15.5 0 28-12.5 28-28v-96c0-15.5-12.5-28-28-28zM156 428c-11 0-20-9-20-20s9-20 20-20 20 9 20 20-9 20-20 20zm272 0c-11 0-20-9-20-20s9-20 20-20 20 9 20 20-9 20-20 20zm48-132h-40v-80h32c4.4 0 8 3.6 8 8v72z'/%3E%3C/svg%3E",
+                    sizes: "192x192",
+                    type: "image/svg+xml"
+                }
+            ]
+        };
+        const manifestLink = document.createElement('link');
+        manifestLink.rel = 'manifest';
+        manifestLink.href = 'data:application/manifest+json,' + encodeURIComponent(JSON.stringify(manifest));
+        document.head.appendChild(manifestLink);
+
+        document.addEventListener('DOMContentLoaded', () => {
+            // Configuration - PRE-FILLED WITH YOUR URL
+            const WEB_APP_URL = "https://script.google.com/macros/s/AKfycbzY5mdwCWu2CBZOmx_fdVo1AaDUuliwy5P3nCsADcRBaKpoCxztczMMeOrRR4mWYTCH/exec";
+
+            // DOM Elements
+            const managerPage = document.getElementById('truckLoaderPage');
+            const karigaarPage = document.getElementById('karigaarPage');
+            const summaryPage = document.getElementById('summaryPage');
+            const syncStatusElement = document.getElementById('syncStatus');
+            
+            const addProductForm = document.getElementById('addProductForm');
+            const addNewLayerBtn = document.getElementById('addNewLayerBtn');
+            const renameLayerBtn = document.getElementById('renameLayerBtn');
+            const finishBtn = document.getElementById('finishBtn');
+            const startNewLoadBtn = document.getElementById('startNewLoadBtn');
+            const startNewPageBtn = document.getElementById('startNewPageBtn');
+            const printBtn = document.getElementById('printBtn');
+            const bharaiBtn = document.getElementById('bharaiBtn');
+            const billBtn = document.getElementById('billBtn');
+            
+            const truckLoaderTab = document.getElementById('truckLoaderTab');
+            const karigaarTab = document.getElementById('karigaarTab');
+
+            const layersContainer = document.getElementById('layersContainer');
+            const layerSelector = document.getElementById('layerSelector');
+            const summaryStats = document.getElementById('summaryStats');
+            const dimensionSummaryBody = document.getElementById('dimensionSummaryBody');
+            const notesSummaryBody = document.getElementById('notesSummaryBody');
+            
+            // History Elements
+            const historyBtn = document.getElementById('historyBtn');
+            const saveHistoryBtn = document.getElementById('saveHistoryBtn');
+            const historyModal = document.getElementById('historyModal');
+            const closeHistoryModal = document.getElementById('closeHistoryModal');
+            const historyListBody = document.getElementById('historyListBody');
+            const historyLoading = document.getElementById('historyLoading');
+            const historyEmpty = document.getElementById('historyEmpty');
+            const historyDetailModal = document.getElementById('historyDetailModal');
+            const closeHistoryDetailModal = document.getElementById('closeHistoryDetailModal');
+            const historyDetailContent = document.getElementById('historyDetailContent');
+            const printHistoryDetailBtn = document.getElementById('printHistoryDetailBtn');
+
+            // Karigaar Page Elements
+            const startNewKarigaarPageBtn = document.getElementById('startNewKarigaarPageBtn');
+            const karigaarLayersContainer = document.getElementById('karigaarLayersContainer');
+            const addKarigaarProductForm = document.getElementById('addKarigaarProductForm');
+            const karigaarNameSelector = document.getElementById('karigaarNameSelector');
+            const karigaarSectionSelector = document.getElementById('karigaarSectionSelector');
+            const renameKarigaarSectionBtn = document.getElementById('renameKarigaarSectionBtn');
+            const newKarigaarName = document.getElementById('newKarigaarName');
+            const addKarigaarBtn = document.getElementById('addKarigaarBtn');
+            const removeKarigaarBtn = document.getElementById('removeKarigaarBtn');
+            const addNewKarigaarSectionBtn = document.getElementById('addNewKarigaarSectionBtn');
+            const karigaarPageDate = document.getElementById('karigaarPageDate');
+            const karigaarSummaryStats = document.getElementById('karigaarSummaryStats');
+            const karigaarDimensionSummaryBody = document.getElementById('karigaarDimensionSummaryBody');
+            const karigaarBadiTotal = document.getElementById('karigaarBadiTotal');
+            const karigaarChotiTotal = document.getElementById('karigaarChotiTotal');
+
+            // Modal Elements
+            const renameModal = document.getElementById('renameModal');
+            const renameInput = document.getElementById('renameInput');
+            const confirmRename = document.getElementById('confirmRename');
+            const cancelRename = document.getElementById('cancelRename');
+            
+            const bharaiModal = document.getElementById('bharaiModal');
+            const bharaiTableBody = document.getElementById('bharaiTableBody');
+            const bharaiTableFooter = document.getElementById('bharaiTableFooter');
+            const bharaiTotal = document.getElementById('bharaiTotal');
+            const closeBharaiModal = document.getElementById('closeBharaiModal');
+            const bharaiDate = document.getElementById('bharaiDate');
+            const bharaiSheetDetails = document.getElementById('bharaiSheetDetails');
+            const printBharaiBtn = document.getElementById('printBharaiBtn');
+            const copyBharaiBtn = document.getElementById('copyBharaiBtn');
+            const copyBharaiSuccessMsg = document.getElementById('copyBharaiSuccessMsg');
+
+            const billModal = document.getElementById('billModal');
+            const billTableBody = document.getElementById('billTableBody');
+            const billTableFooter = document.getElementById('billTableFooter');
+            const billSubtotal = document.getElementById('billSubtotal');
+            const billBharaiCharge = document.getElementById('billBharaiCharge');
+            const billGrandTotal = document.getElementById('billGrandTotal');
+            const billDate = document.getElementById('billDate');
+            const gstInput = document.getElementById('gstInput');
+            const billSheetDetails = document.getElementById('billSheetDetails');
+            const closeBillModal = document.getElementById('closeBillModal');
+            const partySelector = document.getElementById('partySelector');
+            const newPartyName = document.getElementById('newPartyName');
+            const addPartyBtn = document.getElementById('addPartyBtn');
+            const removePartyBtn = document.getElementById('removePartyBtn');
+            const printBillBtn = document.getElementById('printBillBtn');
+            const copyBillBtn = document.getElementById('copyBillBtn');
+            const copySuccessMsg = document.getElementById('copySuccessMsg');
+
+            // Final Summary Page Elements
+            const finalSummaryStats = document.getElementById('finalSummaryStats');
+            const finalDimensionSummaryContainer = document.getElementById('finalDimensionSummaryContainer');
+            const finalNotesSummaryContainer = document.getElementById('finalNotesSummaryContainer');
+            const finalSheetsContainer = document.getElementById('finalSheetsContainer');
+
+            // Application State
+            let layers;
+            let currentLayerIndex = 0;
+            let karigaarData;
+            let currentKarigaarName = '';
+            let currentKarigaarSectionIndex = 0;
+            let dimensionMap = new Map();
+            let partyNames = [];
+            let bharaiCosts = {};
+            let renameContext = 'truck';
+            let historyDataList = [];
+
+            // --- DATA PERSISTENCE FUNCTIONS ---
+            
+            function updateSyncStatus(status) {
+                if(!syncStatusElement) return;
+                if (status === 'saved') {
+                    syncStatusElement.className = 'inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-green-100 text-green-800';
+                    syncStatusElement.textContent = 'Saved to Sheet';
+                } else if (status === 'saving') {
+                    syncStatusElement.className = 'inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-yellow-100 text-yellow-800';
+                    syncStatusElement.textContent = 'Saving...';
+                } else if (status === 'error') {
+                    syncStatusElement.className = 'inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-red-100 text-red-800';
+                    syncStatusElement.textContent = 'Save Error';
+                }
+            }
+
+            // Standard LocalStorage Save
+            const saveData = () => {
+                localStorage.setItem('truckLoaderData', JSON.stringify(layers));
+            };
+
+            const saveKarigaarData = () => {
+                localStorage.setItem('karigaarLoaderData', JSON.stringify(karigaarData));
+            };
+            
+            const saveBharaiCosts = () => {
+                localStorage.setItem('truckLoaderBharaiCosts', JSON.stringify(bharaiCosts));
+            };
+            
+            const savePartyNames = () => {
+                localStorage.setItem('truckLoaderPartyNames', JSON.stringify(partyNames));
+            };
+
+            // Initial Load Functions
+            const loadData = () => {
+                const savedData = localStorage.getItem('truckLoaderData');
+                layers = savedData ? JSON.parse(savedData) : [{ name: 'Sheet 1', products: [] }];
+            };
+            
+            const loadKarigaarData = () => {
+                const savedData = localStorage.getItem('karigaarLoaderData');
+                karigaarData = savedData ? JSON.parse(savedData) : { "Karigaar 1": [{ name: "Work Sheet 1", products: [] }] };
+                currentKarigaarName = Object.keys(karigaarData)[0] || '';
+            };
+
+            const loadBharaiCosts = () => {
+                const savedCosts = localStorage.getItem('truckLoaderBharaiCosts');
+                bharaiCosts = savedCosts ? JSON.parse(savedCosts) : {};
+            };
+            
+            const loadPartyNames = () => {
+                const storedNames = localStorage.getItem('truckLoaderPartyNames');
+                partyNames = storedNames ? JSON.parse(storedNames) : [];
+                renderPartySelector();
+            };
+
+            const clearTruckData = () => {
+                localStorage.removeItem('truckLoaderData');
+                localStorage.removeItem('truckLoaderBharaiCosts');
+            };
+            
+            const clearKarigaarData = () => {
+                 localStorage.removeItem('karigaarLoaderData');
+            };
+
+            const resetTruckApplication = () => {
+                clearTruckData();
+                layers = [{ name: 'Sheet 1', products: [] }];
+                bharaiCosts = {};
+                currentLayerIndex = 0;
+                renderLayers();
+                renderLayerSelector();
+                saveData();
+                saveBharaiCosts();
+            };
+            
+            const resetKarigaarApplication = () => {
+                clearKarigaarData();
+                karigaarData = { "Karigaar 1": [{ name: "Work Sheet 1", products: [] }] };
+                currentKarigaarName = 'Karigaar 1';
+                currentKarigaarSectionIndex = 0;
+                renderKarigaarLayers();
+                renderKarigaarNameSelector();
+                renderKarigaarSectionSelector();
+                saveKarigaarData();
+            };
+
+            const resetFullApplication = () => {
+                resetTruckApplication();
+                resetKarigaarApplication();
+                summaryPage.classList.add('hidden');
+                managerPage.classList.remove('hidden');
+                karigaarPage.classList.add('hidden');
+                truckLoaderTab.classList.add('tab-active');
+                karigaarTab.classList.remove('tab-active');
+            };
+
+            // --- FUNCTIONS ---
+            
+            const generateDefaultLayerName = (index, prefix = 'Sheet') => {
+                const isSheet = index % 2 === 0;
+                const number = Math.floor(index / 2) + 1;
+                if(prefix === 'Sheet') {
+                    return isSheet ? `Sheet ${number}` : `Up ${number}`;
+                } else {
+                    return `${prefix} ${index + 1}`;
+                }
+            };
+
+            const renderLayerSelector = () => {
+                layerSelector.innerHTML = '';
+                layers.forEach((layer, index) => {
+                    const option = document.createElement('option');
+                    option.value = index;
+                    option.textContent = layer.name;
+                    layerSelector.appendChild(option);
+                });
+                layerSelector.value = currentLayerIndex;
+            };
+            
+            const renderKarigaarNameSelector = () => {
+                const names = Object.keys(karigaarData);
+                karigaarNameSelector.innerHTML = '';
+                if(names.length === 0) {
+                     karigaarNameSelector.innerHTML = '<option disabled selected>No Karigaars</option>';
+                } else {
+                    names.forEach(name => {
+                        const option = document.createElement('option');
+                        option.value = name;
+                        option.textContent = name;
+                        karigaarNameSelector.appendChild(option);
+                    });
+                    karigaarNameSelector.value = currentKarigaarName;
+                }
+            };
+            
+            const renderKarigaarSectionSelector = () => {
+                karigaarSectionSelector.innerHTML = '';
+                if (!currentKarigaarName || !karigaarData[currentKarigaarName]) return;
+                
+                karigaarData[currentKarigaarName].forEach((section, index) => {
+                    const option = document.createElement('option');
+                    option.value = index;
+                    option.textContent = section.name;
+                    karigaarSectionSelector.appendChild(option);
+                });
+                karigaarSectionSelector.value = currentKarigaarSectionIndex;
+            };
+
+            const renderLayers = () => {
+                layersContainer.innerHTML = '';
+                
+                if (layers.every(layer => layer.products.length === 0)) {
+                    layersContainer.innerHTML = `<div class="bg-white p-6 rounded-2xl shadow-lg text-center text-gray-500"><p class="text-lg">No products loaded yet.</p><p>Use the form on the left to add your first product to ${layers[0].name}.</p></div>`;
+                } else {
+                    layers.forEach((layer, index) => {
+                        const layerEl = document.createElement('div');
+                        layerEl.className = 'bg-white p-6 rounded-2xl shadow-lg';
+                        
+                        let productsHtml = '';
+                        if (layer.products.length === 0) {
+                            productsHtml = `<p class="text-gray-500 italic text-center py-4">This ${layer.name} is empty.</p>`;
+                        } else {
+                            const layerTotalQuantity = layer.products.reduce((sum, product) => sum + product.quantity, 0);
+                            const productRows = layer.products.map(product => `
+                                <tr id="product-${product.id}" class="new-item border-t">
+                                    <td class="px-4 py-2 whitespace-nowrap text-gray-500">
+                                        <div class="flex items-center space-x-1">
+                                            <input type="number" value="${product.length}" onchange="updateProductValue(event)" data-layer-index="${index}" data-product-id="${product.id}" data-property="length" class="editable-input w-16" min="0" step="any">
+                                            <span>ft x</span>
+                                            <input type="number" value="${product.width}" onchange="updateProductValue(event)" data-layer-index="${index}" data-product-id="${product.id}" data-property="width" class="editable-input w-16" min="0" step="any">
+                                            <span>ft</span>
+                                        </div>
+                                    </td>
+                                    <td class="px-4 py-2 whitespace-nowrap text-gray-500">
+                                        <input type="number" value="${product.quantity}" onchange="updateProductValue(event)" data-layer-index="${index}" data-product-id="${product.id}" data-property="quantity" class="editable-input w-20" min="1">
+                                    </td>
+                                    <td class="px-4 py-2 whitespace-nowrap"><button onclick="removeProduct(${index}, ${product.id})" class="text-red-600 hover:text-red-900">Remove</button></td>
+                                </tr>
+                                <tr class="new-item">
+                                    <td colspan="3" class="px-4 pt-0 pb-2 text-sm text-gray-500">
+                                        <textarea onchange="updateProductValue(event)" data-layer-index="${index}" data-product-id="${product.id}" data-property="note" class="editable-input w-full text-xs" rows="1" placeholder="Add a note...">${product.note || ''}</textarea>
+                                    </td>
+                                </tr>
+                            `).join('');
+
+                            productsHtml = `<div class="overflow-x-auto"><table class="min-w-full"><thead class="bg-gray-50"><tr><th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Dimensions (LxW)</th><th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Quantity</th><th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Actions</th></tr></thead><tbody class="bg-white">${productRows}</tbody><tfoot class="bg-gray-50 border-t-2"><tr><td class="px-4 py-3 text-left text-sm font-semibold text-gray-700">Total Quantity</td><td class="px-4 py-3 text-left text-sm font-bold text-gray-900">${layerTotalQuantity}</td><td class="px-4 py-3"></td></tr></tfoot></table></div>`;
+                        }
+                        layerEl.innerHTML = `<h3 class="text-xl font-semibold mb-4">${layer.name}</h3>${productsHtml}`;
+                        layersContainer.appendChild(layerEl);
+                    });
+                }
+                updateSummary();
+            };
+            
+            const renderKarigaarLayers = () => {
+                karigaarLayersContainer.innerHTML = '';
+                
+                if (!currentKarigaarName || !karigaarData[currentKarigaarName] || karigaarData[currentKarigaarName].every(layer => layer.products.length === 0)) {
+                    karigaarLayersContainer.innerHTML = `<div class="bg-white p-6 rounded-2xl shadow-lg text-center text-gray-500"><p class="text-lg">No work entered for ${currentKarigaarName}.</p><p>Use the form on the left to add an entry.</p></div>`;
+                } else {
+                    karigaarData[currentKarigaarName].forEach((layer, index) => {
+                        const layerEl = document.createElement('div');
+                        layerEl.className = 'bg-white p-6 rounded-2xl shadow-lg';
+                        
+                        let productsHtml = '';
+                        if (layer.products.length === 0) {
+                            productsHtml = `<p class="text-gray-500 italic text-center py-4">This ${layer.name} is empty.</p>`;
+                        } else {
+                            const layerTotalQuantity = layer.products.reduce((sum, product) => sum + product.quantity, 0);
+                            const productRows = layer.products.map(product => `
+                                <tr id="karigaar-product-${product.id}" class="new-item border-t">
+                                    <td class="px-4 py-2 whitespace-nowrap text-gray-500">
+                                        <div class="flex items-center space-x-1">
+                                            <input type="number" value="${product.length}" onchange="updateKarigaarProductValue(event)" data-section-index="${index}" data-product-id="${product.id}" data-property="length" class="editable-input w-16" min="0" step="any">
+                                            <span>ft x</span>
+                                            <input type="number" value="${product.width}" onchange="updateKarigaarProductValue(event)" data-section-index="${index}" data-product-id="${product.id}" data-property="width" class="editable-input w-16" min="0" step="any">
+                                            <span>ft</span>
+                                        </div>
+                                    </td>
+                                    <td class="px-4 py-2 whitespace-nowrap text-gray-500">
+                                        <input type="number" value="${product.quantity}" onchange="updateKarigaarProductValue(event)" data-section-index="${index}" data-product-id="${product.id}" data-property="quantity" class="editable-input w-20" min="1">
+                                    </td>
+                                    <td class="px-4 py-2 whitespace-nowrap"><button onclick="removeKarigaarProduct(${index}, ${product.id})" class="text-red-600 hover:text-red-900">Remove</button></td>
+                                </tr>
+                            `).join('');
+
+                            productsHtml = `<div class="overflow-x-auto"><table class="min-w-full"><thead class="bg-gray-50"><tr><th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Dimensions (LxW)</th><th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Quantity</th><th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Actions</th></tr></thead><tbody class="bg-white">${productRows}</tbody><tfoot class="bg-gray-50 border-t-2"><tr><td class="px-4 py-3 text-left text-sm font-semibold text-gray-700">Total Quantity</td><td class="px-4 py-3 text-left text-sm font-bold text-gray-900">${layerTotalQuantity}</td><td class="px-4 py-3"></td></tr></tfoot></table></div>`;
+                        }
+                        layerEl.innerHTML = `<h3 class="text-xl font-semibold mb-4">${layer.name}</h3>${productsHtml}`;
+                        karigaarLayersContainer.appendChild(layerEl);
+                    });
+                }
+                updateKarigaarSummary();
+            };
+
+            const renderDimensionSummary = () => {
+                dimensionMap = new Map();
+                layers.flatMap(layer => layer.products).forEach(product => {
+                    const dimensionKey = `${product.length}ft x ${product.width}ft`;
+                    const currentQuantity = dimensionMap.get(dimensionKey) || 0;
+                    dimensionMap.set(dimensionKey, currentQuantity + product.quantity);
+                });
+
+                dimensionSummaryBody.innerHTML = '';
+                if (dimensionMap.size === 0) {
+                    dimensionSummaryBody.innerHTML = `<tr><td colspan="2" class="px-4 py-4 text-center text-gray-500">No products added yet.</td></tr>`;
+                    return;
+                }
+
+                const sortedDimensions = Array.from(dimensionMap.keys()).sort((a, b) => {
+                    const [aLength] = a.split('ft').map(Number);
+                    const [bLength] = b.split('ft').map(Number);
+                    return aLength - bLength;
+                });
+
+                for (const dimension of sortedDimensions) {
+                    const totalQuantity = dimensionMap.get(dimension);
+                    const row = document.createElement('tr');
+                    row.innerHTML = `<td class="px-4 py-4 whitespace-nowrap font-medium text-gray-900">${dimension}</td><td class="px-4 py-4 whitespace-nowrap text-gray-500">${totalQuantity}</td>`;
+                    dimensionSummaryBody.appendChild(row);
+                }
+            };
+
+            const renderKarigaarDimensionSummary = () => {
+                const karigaarDimensionMap = new Map();
+                const currentKarigaarData = karigaarData[currentKarigaarName] || [];
+                currentKarigaarData.flatMap(layer => layer.products).forEach(product => {
+                    const dimensionKey = `${product.length}ft x ${product.width}ft`;
+                    const currentQuantity = karigaarDimensionMap.get(dimensionKey) || 0;
+                    karigaarDimensionMap.set(dimensionKey, currentQuantity + product.quantity);
+                });
+
+                karigaarDimensionSummaryBody.innerHTML = '';
+                if (karigaarDimensionMap.size === 0) {
+                    karigaarDimensionSummaryBody.innerHTML = `<tr><td colspan="2" class="px-4 py-4 text-center text-gray-500">No work added yet.</td></tr>`;
+                    return;
+                }
+
+                const sortedDimensions = Array.from(karigaarDimensionMap.keys()).sort((a, b) => {
+                    const [aLength] = a.split('ft').map(Number);
+                    const [bLength] = b.split('ft').map(Number);
+                    return aLength - bLength;
+                });
+
+                for (const dimension of sortedDimensions) {
+                    const totalQuantity = karigaarDimensionMap.get(dimension);
+                    const row = document.createElement('tr');
+                    row.innerHTML = `<td class="px-4 py-4 whitespace-nowrap font-medium text-gray-900">${dimension}</td><td class="px-4 py-4 whitespace-nowrap text-gray-500">${totalQuantity}</td>`;
+                    karigaarDimensionSummaryBody.appendChild(row);
+                }
+            };
+
+            const renderNotesSummary = () => {
+                const productsWithNotes = [];
+                layers.forEach(layer => {
+                    layer.products.forEach(product => {
+                        if (product.note && product.note.trim() !== '') {
+                            productsWithNotes.push({ ...product, layerName: layer.name });
+                        }
+                    });
+                });
+
+                notesSummaryBody.innerHTML = '';
+                if (productsWithNotes.length === 0) {
+                    notesSummaryBody.innerHTML = `<tr><td colspan="4" class="px-4 py-4 text-center text-gray-500">No items with notes yet.</td></tr>`;
+                    return;
+                }
+
+                productsWithNotes.forEach(product => {
+                    const row = document.createElement('tr');
+                    row.innerHTML = `
+                        <td class="px-4 py-4 whitespace-nowrap font-medium text-gray-900">${product.layerName}</td>
+                        <td class="px-4 py-4 whitespace-nowrap text-gray-500">${product.length}ft x ${product.width}ft</td>
+                        <td class="px-4 py-4 whitespace-nowrap text-gray-500">${product.quantity}</td>
+                        <td class="px-4 py-4 whitespace-normal text-gray-500 text-sm">${product.note}</td>
+                    `;
+                    notesSummaryBody.appendChild(row);
+                });
+            };
+
+            const updateSummary = () => {
+                let totalEntries = 0;
+                let totalItems = 0;
+                let totalAreaFt2 = 0;
+
+                layers.forEach(layer => {
+                    totalEntries += layer.products.length;
+                    layer.products.forEach(product => {
+                        totalItems += product.quantity;
+                        totalAreaFt2 += product.length * product.width * product.quantity;
+                    });
+                });
+
+                summaryStats.innerHTML = `
+                    <div class="bg-gray-100 p-4 rounded-lg"><p class="text-sm font-medium text-gray-500">Total Sections</p><p class="text-2xl font-bold">${layers.length}</p></div>
+                    <div class="bg-gray-100 p-4 rounded-lg"><p class="text-sm font-medium text-gray-500">Total Entries</p><p class="text-2xl font-bold">${totalEntries}</p></div>
+                    <div class="bg-gray-100 p-4 rounded-lg"><p class="text-sm font-medium text-gray-500">Total Items Loaded</p><p class="text-2xl font-bold">${totalItems}</p></div>
+                    <div class="bg-gray-100 p-4 rounded-lg"><p class="text-sm font-medium text-gray-500">Total Area (ft²)</p><p class="text-2xl font-bold">${totalAreaFt2.toFixed(2)}</p></div>
+                `;
+                
+                renderDimensionSummary();
+                renderNotesSummary();
+            };
+            
+            const updateKarigaarSummary = () => {
+                const currentKarigaarData = karigaarData[currentKarigaarName] || [];
+                let totalEntries = 0;
+                let totalItems = 0;
+                let totalAreaFt2 = 0;
+                let badiTotal = 0;
+                let chotiTotal = 0;
+
+                currentKarigaarData.forEach(layer => {
+                    totalEntries += layer.products.length;
+                    layer.products.forEach(product => {
+                        const area = product.length * product.width * product.quantity;
+                        totalItems += product.quantity;
+                        totalAreaFt2 += area;
+                        if(product.length > 3.5) {
+                            badiTotal += area;
+                        } else {
+                            chotiTotal += area;
+                        }
+                    });
+                });
+
+                karigaarSummaryStats.innerHTML = `
+                    <div class="bg-gray-100 p-4 rounded-lg"><p class="text-sm font-medium text-gray-500">Total Sections</p><p class="text-2xl font-bold">${currentKarigaarData.length}</p></div>
+                    <div class="bg-gray-100 p-4 rounded-lg"><p class="text-sm font-medium text-gray-500">Total Entries</p><p class="text-2xl font-bold">${totalEntries}</p></div>
+                    <div class="bg-gray-100 p-4 rounded-lg"><p class="text-sm font-medium text-gray-500">Total Items</p><p class="text-2xl font-bold">${totalItems}</p></div>
+                    <div class="bg-gray-100 p-4 rounded-lg"><p class="text-sm font-medium text-gray-500">Total Area (ft²)</p><p class="text-2xl font-bold">${totalAreaFt2.toFixed(2)}</p></div>
+                `;
+                karigaarBadiTotal.textContent = `${badiTotal.toFixed(2)} ft²`;
+                karigaarChotiTotal.textContent = `${chotiTotal.toFixed(2)} ft²`;
+                
+                renderKarigaarDimensionSummary();
+            };
+
+            const renderFinalSummary = () => {
+                finalSummaryStats.innerHTML = summaryStats.innerHTML;
+                
+                const dimensionTable = dimensionSummaryBody.closest('table').cloneNode(true);
+                finalDimensionSummaryContainer.innerHTML = '';
+                finalDimensionSummaryContainer.appendChild(dimensionTable);
+
+                const notesTable = notesSummaryBody.closest('table').cloneNode(true);
+                finalNotesSummaryContainer.innerHTML = '';
+                finalNotesSummaryContainer.appendChild(notesTable);
+                
+                finalSheetsContainer.innerHTML = '';
+                layers.forEach((layer) => {
+                    const containerClone = document.createElement('div');
+                    containerClone.className = 'bg-white p-6 rounded-2xl shadow-lg';
+                    
+                    let productsHtml = '';
+                    if (layer.products.length === 0) {
+                        productsHtml = `<p class="text-gray-500 italic text-center py-4">This ${layer.name} is empty.</p>`;
+                    } else {
+                        const layerTotalQuantity = layer.products.reduce((sum, product) => sum + product.quantity, 0);
+                        const productRows = layer.products.map(product => `
+                            <tr class="new-item border-t">
+                                <td class="px-4 py-2 whitespace-nowrap text-gray-500">${product.length}ft x ${product.width}ft</td>
+                                <td class="px-4 py-2 whitespace-nowrap text-gray-500">${product.quantity}</td>
+                            </tr>
+                            ${product.note ? `<tr class="new-item bg-gray-50"><td colspan="2" class="px-4 pt-0 pb-2 text-sm text-gray-600 italic"><strong>Note:</strong> ${product.note}</td></tr>` : ''}
+                        `).join('');
+                        productsHtml = `<div class="overflow-x-auto"><table class="min-w-full"><thead class="bg-gray-50"><tr><th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Dimensions (LxW)</th><th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Quantity</th></tr></thead><tbody class="bg-white">${productRows}</tbody><tfoot class="bg-gray-50 border-t-2"><tr><td class="px-4 py-3 text-left text-sm font-semibold text-gray-700">Total Quantity</td><td class="px-4 py-3 text-left text-sm font-bold text-gray-900">${layerTotalQuantity}</td></tr></tfoot></table></div>`;
+                    }
+                    containerClone.innerHTML = `<h3 class="text-xl font-semibold mb-4">${layer.name}</h3>${productsHtml}`;
+                    finalSheetsContainer.appendChild(containerClone);
+                });
+            };
+
+            const calculateBharaiTotal = () => {
+                let totalCost = 0;
+                const costInputs = bharaiTableBody.querySelectorAll('input[data-sqft]');
+                costInputs.forEach(input => {
+                    const totalSqFt = Number(input.dataset.sqft);
+                    const costPerSqFt = Number(input.value) || 0;
+                    const subtotal = totalSqFt * costPerSqFt;
+                    input.closest('tr').querySelector('.subtotal-cell').textContent = `₹${subtotal.toFixed(2)}`;
+                    totalCost += subtotal;
+                    
+                    const dimKey = input.closest('tr').querySelector('td').textContent.trim();
+                    bharaiCosts[dimKey] = costPerSqFt;
+                });
+                saveBharaiCosts();
+                bharaiTotal.textContent = `₹${totalCost.toFixed(2)}`;
+            };
+            
+            const calculateBillTotal = () => {
+                let billSubtotalCost = 0;
+                const costInputs = billTableBody.querySelectorAll('input[data-sqft]');
+                costInputs.forEach(input => {
+                    const totalSqFt = Number(input.dataset.sqft);
+                    const costPerSqFt = Number(input.value) || 0;
+                    const subtotal = totalSqFt * costPerSqFt;
+                    input.closest('tr').querySelector('.subtotal-cell').textContent = `₹${subtotal.toFixed(2)}`;
+                    billSubtotalCost += subtotal;
+                });
+
+                const bharaiTotalText = bharaiTotal.textContent;
+                const bharaiCharge = parseFloat(bharaiTotalText.replace('₹', '')) || 0;
+                const gstAmount = parseFloat(gstInput.value) || 0;
+                const grandTotal = billSubtotalCost + bharaiCharge + gstAmount;
+
+                billSubtotal.textContent = `₹${billSubtotalCost.toFixed(2)}`;
+                billBharaiCharge.textContent = `₹${bharaiCharge.toFixed(2)}`;
+                billGrandTotal.textContent = `₹${grandTotal.toFixed(2)}`;
+            };
+
+            const renderCalculationModal = (modalType) => {
+                const isBharai = modalType === 'bharai';
+                const tableBody = isBharai ? bharaiTableBody : billTableBody;
+                const tableFooter = isBharai ? bharaiTableFooter : billTableFooter;
+                const modal = isBharai ? bharaiModal : billModal;
+                const calculationFn = isBharai ? 'calculateBharaiTotal()' : 'calculateBillTotal()';
+
+                tableBody.innerHTML = '';
+                if(tableFooter) tableFooter.innerHTML = '';
+
+                const sortedDimensions = Array.from(dimensionMap.keys()).sort((a, b) => {
+                    const [aLength] = a.split('ft').map(Number);
+                    const [bLength] = b.split('ft').map(Number);
+                    return aLength - bLength;
+                });
+
+                let overallQuantity = 0;
+                let overallSqFt = 0;
+
+                sortedDimensions.forEach(dim => {
+                    const quantity = dimensionMap.get(dim);
+                    const [length, width] = dim.replace(/ft/g, '').split('x').map(Number);
+                    const totalSqFt = length * width * quantity;
+                    overallQuantity += quantity;
+                    overallSqFt += totalSqFt;
+
+                    const row = document.createElement('tr');
+                    let savedCost = '';
+                    if(isBharai) savedCost = bharaiCosts[dim] || '';
+                    
+                    row.innerHTML = `
+                        <td class="px-4 py-4 whitespace-nowrap font-medium text-gray-900">${dim}</td>
+                        <td class="px-4 py-4 whitespace-nowrap text-gray-500">${quantity}</td>
+                        <td class="px-4 py-4 whitespace-nowrap text-gray-500">${totalSqFt.toFixed(2)}</td>
+                        <td class="px-4 py-4">
+                            <input type="number" value="${savedCost}" data-sqft="${totalSqFt}" oninput="${calculationFn}" class="editable-input w-24" placeholder="₹ Cost">
+                        </td>
+                        <td class="px-4 py-4 whitespace-nowrap text-gray-800 font-medium subtotal-cell">₹0.00</td>
+                    `;
+                    tableBody.appendChild(row);
+                });
+
+                if(tableFooter) {
+                    tableFooter.innerHTML = `
+                        <tr>
+                            <td class="px-4 py-3 text-left text-sm font-bold text-gray-700">Total</td>
+                            <td class="px-4 py-3 text-left text-sm font-bold text-gray-900">${overallQuantity}</td>
+                            <td class="px-4 py-3 text-left text-sm font-bold text-gray-900">${overallSqFt.toFixed(2)}</td>
+                            <td colspan="2"></td>
+                        </tr>
+                    `;
+                }
+
+                if (isBharai) {
+                    bharaiDate.textContent = new Date().toLocaleDateString('en-IN');
+                    renderSheetDetails(bharaiSheetDetails, layers);
+                    calculateBharaiTotal();
+                } else {
+                    billDate.textContent = new Date().toLocaleDateString('en-IN');
+                    renderSheetDetails(billSheetDetails, layers);
+                    calculateBillTotal();
+                }
+                modal.classList.remove('hidden');
+            };
+
+            const renderSheetDetails = (container, dataSource) => {
+                let tableHTML = `<table class="min-w-full divide-y divide-gray-200"><thead class="bg-gray-50"><tr>
+                    <th class="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Sheet Name</th>
+                    <th class="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Total Quantity</th>
+                </tr></thead><tbody class="bg-white divide-y divide-gray-200">`;
+                
+                let grandTotalQuantity = 0;
+                dataSource.forEach(layer => {
+                    const sheetTotal = layer.products.reduce((sum, p) => sum + p.quantity, 0);
+                    grandTotalQuantity += sheetTotal;
+                    tableHTML += `<tr>
+                        <td class="px-4 py-2 whitespace-nowrap">${layer.name}</td>
+                        <td class="px-4 py-2 whitespace-nowrap">${sheetTotal}</td>
+                    </tr>`;
+                });
+
+                tableHTML += `</tbody><tfoot class="bg-gray-50 font-bold"><tr>
+                    <td class="px-4 py-2 text-left text-sm">Total</td>
+                    <td class="px-4 py-2 text-left text-sm">${grandTotalQuantity}</td>
+                </tr></tfoot></table>`;
+                container.innerHTML = tableHTML;
+            };
+
+            const renderPartySelector = () => {
+                partySelector.innerHTML = '';
+                if(partyNames.length === 0) {
+                    partySelector.innerHTML = '<option disabled selected>No parties added</option>';
+                }
+                partyNames.forEach(name => {
+                    const option = document.createElement('option');
+                    option.value = name;
+                    option.textContent = name;
+                    partySelector.appendChild(option);
+                });
+            };
+
+            const generateCSV = (modalType) => {
+                let csvContent = "";
+                const date = new Date().toLocaleDateString('en-IN');
+                const isBharai = modalType === 'bharai';
+                const tableBody = isBharai ? bharaiTableBody : billTableBody;
+                const tableFooter = isBharai ? bharaiTableFooter : billTableFooter;
+                const sheetDetailsContainer = isBharai ? bharaiSheetDetails : billSheetDetails;
+
+                if (isBharai) {
+                    csvContent += "Bharai Calculation\n";
+                } else {
+                    const party = partySelector.value || "N/A";
+                    csvContent += `Bill for,${party}\n`;
+                }
+                csvContent += `Date,${date}\n\n`;
+
+                csvContent += "Dimensions,Total Quantity,Total Sq. Ft.,Cost per Sq. Ft.,Subtotal\n";
+                
+                tableBody.querySelectorAll('tr').forEach(row => {
+                    const cells = row.querySelectorAll('td');
+                    const costInput = cells[3].querySelector('input');
+                    csvContent += `"${cells[0].textContent.trim()}",${cells[1].textContent.trim()},${cells[2].textContent.trim()},${costInput.value || 0},"${cells[4].textContent.trim()}"\n`;
+                });
+
+                const footerCells = tableFooter.querySelectorAll('td');
+                csvContent += `"${footerCells[0].textContent.trim()}",${footerCells[1].textContent.trim()},${footerCells[2].textContent.trim()}\n\n`;
+                
+                if (isBharai) {
+                    csvContent += `Total Labour Charge,"${bharaiTotal.textContent}"\n\n`;
+                } else {
+                    csvContent += `Bill Subtotal,"${billSubtotal.textContent}"\n`;
+                    csvContent += `Bharai,"${billBharaiCharge.textContent}"\n`;
+                    csvContent += `GST,"₹${gstInput.value || 0}"\n`;
+                    csvContent += `Grand Total,"${billGrandTotal.textContent}"\n\n`;
+                }
+
+                csvContent += "Sheet Details\n";
+                csvContent += "Sheet Name,Total Quantity\n";
+                sheetDetailsContainer.querySelector('tbody').querySelectorAll('tr').forEach(row => {
+                    const cells = row.querySelectorAll('td');
+                    csvContent += `${cells[0].textContent.trim()},${cells[1].textContent.trim()}\n`;
+                });
+                const sheetFooter = sheetDetailsContainer.querySelector('tfoot').querySelectorAll('td');
+                csvContent += `${sheetFooter[0].textContent.trim()},${sheetFooter[1].textContent.trim()}\n`;
+
+                return csvContent;
+            };
+            
+            // --- HISTORY FUNCTIONS ---
+            
+            const calculateSummaryData = () => {
+                let totalItems = 0;
+                let totalArea = 0;
+                layers.forEach(layer => {
+                    layer.products.forEach(p => {
+                        totalItems += p.quantity;
+                        totalArea += p.length * p.width * p.quantity;
+                    });
+                });
+                return { totalItems, totalArea };
+            };
+            
+            window.viewHistoryItem = (index) => {
+                const item = historyDataList[index];
+                if (!item) return;
+                
+                // Construct the detail view HTML
+                let html = `<div class="mb-4 text-sm text-gray-500">Saved on: ${new Date(item.date).toLocaleString('en-IN')}</div>`;
+                
+                // Stats
+                html += `<div class="grid grid-cols-2 gap-4 text-center mb-6">
+                    <div class="bg-gray-100 p-4 rounded-lg"><p class="text-sm font-medium text-gray-500">Total Items</p><p class="text-2xl font-bold">${item.summary.totalItems}</p></div>
+                    <div class="bg-gray-100 p-4 rounded-lg"><p class="text-sm font-medium text-gray-500">Total Area</p><p class="text-2xl font-bold">${item.summary.totalArea.toFixed(2)} ft²</p></div>
+                </div>`;
+                
+                // Sheets
+                item.layers.forEach(layer => {
+                    if (layer.products.length === 0) return;
+                    html += `<div class="bg-gray-50 p-4 rounded-lg mb-4 border border-gray-200">
+                        <h4 class="font-bold text-lg mb-2 text-gray-800">${layer.name}</h4>
+                        <table class="min-w-full divide-y divide-gray-300">
+                            <thead class="bg-gray-100"><tr><th class="px-2 py-1 text-left text-xs font-medium text-gray-500">Dim</th><th class="px-2 py-1 text-left text-xs font-medium text-gray-500">Qty</th></tr></thead>
+                            <tbody class="divide-y divide-gray-200">`;
+                    
+                    layer.products.forEach(p => {
+                         html += `<tr><td class="px-2 py-1 text-sm">${p.length}x${p.width}</td><td class="px-2 py-1 text-sm">${p.quantity}</td></tr>`;
+                    });
+                    html += `</tbody></table></div>`;
+                });
+                
+                historyDetailContent.innerHTML = html;
+                historyDetailModal.classList.remove('hidden');
+            };
+            
+            window.restoreHistoryItem = (index) => {
+                if(!confirm("This will overwrite your current unsaved work. Are you sure you want to restore this load?")) return;
+                const item = historyDataList[index];
+                if (!item) return;
+                
+                layers = item.layers;
+                // Force save to overwrite current "active" state
+                saveData(); 
+                
+                // Update UI
+                renderLayers();
+                renderLayerSelector();
+                updateSummary();
+                renderFinalSummary(); // In case they are on summary page
+                
+                // Close modals
+                historyDetailModal.classList.add('hidden');
+                historyModal.classList.add('hidden');
+                alert("Restored successfully!");
+            };
+            
+            // Delete is not supported directly by Google Sheets API comfortably without unique row IDs and complex logic, 
+            // so we omit delete for the Sheet version to keep it robust.
+            
+            const renderHistoryList = () => {
+                historyListBody.innerHTML = '';
+                if(historyDataList.length === 0) {
+                    historyEmpty.classList.remove('hidden');
+                    return;
+                }
+                historyEmpty.classList.add('hidden');
+                
+                historyDataList.forEach((item, index) => {
+                    const row = document.createElement('tr');
+                    const dateStr = new Date(item.date).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' });
+                    row.innerHTML = `
+                        <td class="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">${dateStr}</td>
+                        <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">${item.summary.totalItems}</td>
+                        <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">${item.summary.totalArea.toFixed(2)}</td>
+                        <td class="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
+                            <button onclick="viewHistoryItem(${index})" class="text-indigo-600 hover:text-indigo-900 mr-3">View</button>
+                            <button onclick="restoreHistoryItem(${index})" class="text-green-600 hover:text-green-900 mr-3">Restore</button>
+                        </td>
+                    `;
+                    historyListBody.appendChild(row);
+                });
+            };
+
+            window.removeProduct = (layerIndex, productId) => {
+                layers[layerIndex].products = layers[layerIndex].products.filter(p => p.id !== Number(productId));
+                saveData();
+                renderLayers();
+            };
+            
+            window.removeKarigaarProduct = (layerIndex, productId) => {
+                karigaarData[currentKarigaarName][layerIndex].products = karigaarData[currentKarigaarName][layerIndex].products.filter(p => p.id !== Number(productId));
+                saveKarigaarData();
+                renderKarigaarLayers();
+            };
+
+            window.updateProductValue = (event) => {
+                const { layerIndex, productId, property } = event.target.dataset;
+                const value = property === 'note' ? event.target.value : Number(event.target.value);
+
+                const product = layers[layerIndex].products.find(p => p.id === Number(productId));
+                if (product && (property === 'note' || value >= 0)) {
+                    product[property] = value;
+                }
+                saveData();
+                renderLayers();
+            };
+            
+            window.updateKarigaarProductValue = (event) => {
+                const { layerIndex, productId, property } = event.target.dataset;
+                const value = Number(event.target.value);
+
+                const product = karigaarData[currentKarigaarName][layerIndex].products.find(p => p.id === Number(productId));
+                if (product && value >= 0) {
+                    product[property] = value;
+                }
+                saveKarigaarData();
+                renderKarigaarLayers();
+            };
+            
+            window.calculateBharaiTotal = calculateBharaiTotal;
+            window.calculateBillTotal = calculateBillTotal;
+
+            // --- EVENT HANDLERS ---
+
+            addProductForm.addEventListener('submit', (e) => {
+                e.preventDefault();
+                const length = parseFloat(document.getElementById('productLength').value);
+                const width = parseFloat(document.getElementById('productWidth').value);
+                const quantity = parseInt(document.getElementById('productQuantity').value, 10);
+                const note = document.getElementById('productNote').value;
+
+                if (isNaN(length) || isNaN(width) || isNaN(quantity) || length < 0 || width < 0 || quantity < 1) {
+                    console.error("Invalid input");
+                    return;
+                }
+
+                const newProduct = { id: Date.now(), length, width, quantity, note };
+                layers[currentLayerIndex].products.push(newProduct);
+                saveData();
+                renderLayers();
+                addProductForm.reset();
+            });
+            
+            addKarigaarProductForm.addEventListener('submit', (e) => {
+                e.preventDefault();
+                const length = parseFloat(document.getElementById('karigaarProductLength').value);
+                const width = parseFloat(document.getElementById('karigaarProductWidth').value);
+                const quantity = parseInt(document.getElementById('karigaarProductQuantity').value, 10);
+
+                if (isNaN(length) || isNaN(width) || isNaN(quantity) || length < 0 || width < 0 || quantity < 1) {
+                    console.error("Invalid input");
+                    return;
+                }
+
+                const newProduct = { id: Date.now(), length, width, quantity };
+                karigaarData[currentKarigaarName][currentKarigaarSectionIndex].products.push(newProduct);
+                saveKarigaarData();
+                renderKarigaarLayers();
+                addKarigaarProductForm.reset();
+            });
+            
+            // History Handlers
+            saveHistoryBtn.addEventListener('click', () => {
+                const confirmed = confirm("Do you want to save this record to Google Sheets History?");
+                if(!confirmed) return;
+                
+                updateSyncStatus('saving');
+                const summary = calculateSummaryData();
+                
+                const payload = {
+                    date: new Date().toISOString(),
+                    layers: layers,
+                    summary: summary
+                };
+
+                fetch(WEB_APP_URL + "?type=History", {
+                    method: 'POST',
+                    body: JSON.stringify(payload)
+                })
+                .then(response => response.json())
+                .then(data => {
+                     if(data.result === 'success') {
+                         updateSyncStatus('saved');
+                         alert("Record saved to Google Sheet!");
+                     } else {
+                         throw new Error(data.error);
+                     }
+                })
+                .catch(e => {
+                    console.error("Error saving history:", e);
+                    updateSyncStatus('error');
+                    alert("Failed to save history. Check console.");
+                });
+            });
+            
+            historyBtn.addEventListener('click', () => {
+                historyModal.classList.remove('hidden');
+                historyLoading.classList.remove('hidden');
+                historyListBody.innerHTML = '';
+                historyEmpty.classList.add('hidden');
+                
+                fetch(WEB_APP_URL + "?action=getHistory")
+                .then(response => response.json())
+                .then(data => {
+                    historyDataList = data;
+                    // Client-side sort (newest first)
+                    historyDataList.sort((a, b) => new Date(b.date) - new Date(a.date));
+                    renderHistoryList();
+                    historyLoading.classList.add('hidden');
+                })
+                .catch(e => {
+                    console.error("Error fetching history:", e);
+                    historyListBody.innerHTML = '<tr><td colspan="4" class="text-center py-4 text-red-500">Error loading history from Sheet.</td></tr>';
+                    historyLoading.classList.add('hidden');
+                });
+            });
+            
+            closeHistoryModal.addEventListener('click', () => {
+                historyModal.classList.add('hidden');
+            });
+            
+            closeHistoryDetailModal.addEventListener('click', () => {
+                historyDetailModal.classList.add('hidden');
+            });
+            
+            printHistoryDetailBtn.addEventListener('click', () => {
+                window.print();
+            });
+
+            addNewLayerBtn.addEventListener('click', () => {
+                const newName = generateDefaultLayerName(layers.length);
+                layers.push({ name: newName, products: [] });
+                currentLayerIndex = layers.length - 1;
+                saveData();
+                renderLayerSelector();
+                renderLayers();
+            });
+            
+            addKarigaarBtn.addEventListener('click', () => {
+                const name = newKarigaarName.value.trim();
+                if(name && !karigaarData[name]) {
+                    karigaarData[name] = [{ name: "Work Sheet 1", products: [] }];
+                    currentKarigaarName = name;
+                    currentKarigaarSectionIndex = 0;
+                    saveKarigaarData();
+                    renderKarigaarNameSelector();
+                    renderKarigaarSectionSelector();
+                    renderKarigaarLayers();
+                    newKarigaarName.value = '';
+                }
+            });
+
+            removeKarigaarBtn.addEventListener('click', () => {
+                const names = Object.keys(karigaarData);
+                if (names.length <= 1) {
+                    alert("You cannot remove the last Karigaar.");
+                    return;
+                }
+                if (confirm(`Are you sure you want to remove ${currentKarigaarName}?`)) {
+                    delete karigaarData[currentKarigaarName];
+                    currentKarigaarName = Object.keys(karigaarData)[0];
+                    currentKarigaarSectionIndex = 0;
+                    saveKarigaarData();
+                    renderKarigaarNameSelector();
+                    renderKarigaarSectionSelector();
+                    renderKarigaarLayers();
+                }
+            });
+            
+            addNewKarigaarSectionBtn.addEventListener('click', () => {
+                const newName = generateDefaultLayerName(karigaarData[currentKarigaarName].length, 'Work Sheet');
+                karigaarData[currentKarigaarName].push({ name: newName, products: [] });
+                currentKarigaarSectionIndex = karigaarData[currentKarigaarName].length - 1;
+                saveKarigaarData();
+                renderKarigaarSectionSelector();
+                renderKarigaarLayers();
+            });
+
+
+            renameLayerBtn.addEventListener('click', () => {
+                renameContext = 'truck';
+                const currentName = layers[currentLayerIndex].name;
+                renameInput.value = currentName;
+                renameModal.classList.remove('hidden');
+                renameInput.focus();
+            });
+            
+            renameKarigaarSectionBtn.addEventListener('click', () => {
+                renameContext = 'karigaar';
+                const currentName = karigaarData[currentKarigaarName][currentKarigaarSectionIndex].name;
+                renameInput.value = currentName;
+                renameModal.classList.remove('hidden');
+                renameInput.focus();
+            });
+
+            const closeRenameModal = () => {
+                renameModal.classList.add('hidden');
+            };
+
+            confirmRename.addEventListener('click', () => {
+                const newName = renameInput.value;
+                if (newName && newName.trim() !== '') {
+                    if(renameContext === 'truck') {
+                        layers[currentLayerIndex].name = newName.trim();
+                        saveData();
+                        renderLayerSelector();
+                        renderLayers();
+                    } else {
+                        karigaarData[currentKarigaarName][currentKarigaarSectionIndex].name = newName.trim();
+                        saveKarigaarData();
+                        renderKarigaarSectionSelector();
+                        renderKarigaarLayers();
+                    }
+                }
+                closeRenameModal();
+            });
+            
+            cancelRename.addEventListener('click', closeRenameModal);
+
+            layerSelector.addEventListener('change', (e) => {
+                currentLayerIndex = parseInt(e.target.value, 10);
+            });
+            
+            karigaarNameSelector.addEventListener('change', (e) => {
+                currentKarigaarName = e.target.value;
+                currentKarigaarSectionIndex = 0;
+                renderKarigaarSectionSelector();
+                renderKarigaarLayers();
+            });
+            
+            karigaarSectionSelector.addEventListener('change', (e) => {
+                currentKarigaarSectionIndex = parseInt(e.target.value, 10);
+            });
+
+            finishBtn.addEventListener('click', () => {
+                renderFinalSummary();
+                managerPage.classList.add('hidden');
+                karigaarPage.classList.add('hidden');
+                summaryPage.classList.remove('hidden');
+                window.scrollTo(0, 0);
+            });
+
+            startNewLoadBtn.addEventListener('click', resetFullApplication);
+            startNewPageBtn.addEventListener('click', resetTruckApplication);
+            startNewKarigaarPageBtn.addEventListener('click', resetKarigaarApplication);
+            
+            printBtn.addEventListener('click', () => {
+                document.title = `Loading Report - ${new Date().toLocaleDateString('en-IN')}`;
+                window.print();
+            });
+            
+            // PDF Download Handler
+            const downloadPdfBtn = document.getElementById('downloadPdfBtn');
+            downloadPdfBtn.addEventListener('click', () => {
+                const element = document.getElementById('summaryPage');
+                const btnContainer = element.querySelector('header > div'); // Select the button container
+                
+                // Temporarily hide buttons for the PDF
+                const originalDisplay = btnContainer.style.display;
+                btnContainer.style.display = 'none';
+
+                const opt = {
+                    margin:       [0.5, 0.5],
+                    filename:     `Loading_Report_${new Date().toLocaleDateString('en-IN').replace(/\//g, '-')}.pdf`,
+                    image:        { type: 'jpeg', quality: 0.98 },
+                    html2canvas:  { scale: 2, useCORS: true },
+                    jsPDF:        { unit: 'in', format: 'a4', orientation: 'portrait' }
+                };
+
+                html2pdf().set(opt).from(element).save().then(() => {
+                    // Restore buttons
+                    btnContainer.style.display = originalDisplay;
+                }).catch(err => {
+                    console.error("PDF generation failed", err);
+                    btnContainer.style.display = originalDisplay;
+                });
+            });
+            
+            printBillBtn.addEventListener('click', () => {
+                document.title = `Bill - ${partySelector.value} - ${new Date().toLocaleDateString('en-IN')}`;
+                window.print();
+            });
+
+            copyBillBtn.addEventListener('click', () => {
+                const csvData = generateCSV('bill');
+                const textarea = document.createElement('textarea');
+                textarea.value = csvData;
+                document.body.appendChild(textarea);
+                textarea.select();
+                document.execCommand('copy');
+                document.body.removeChild(textarea);
+
+                copySuccessMsg.style.opacity = 1;
+                setTimeout(() => {
+                    copySuccessMsg.style.opacity = 0;
+                }, 2000);
+            });
+            
+            printBharaiBtn.addEventListener('click', () => {
+                document.title = `Bharai - ${new Date().toLocaleDateString('en-IN')}`;
+                window.print();
+            });
+            
+            copyBharaiBtn.addEventListener('click', () => {
+                const csvData = generateCSV('bharai');
+                const textarea = document.createElement('textarea');
+                textarea.value = csvData;
+                document.body.appendChild(textarea);
+                textarea.select();
+                document.execCommand('copy');
+                document.body.removeChild(textarea);
+
+                copyBharaiSuccessMsg.style.opacity = 1;
+                setTimeout(() => {
+                    copyBharaiSuccessMsg.style.opacity = 0;
+                }, 2000);
+            });
+
+            bharaiBtn.addEventListener('click', () => renderCalculationModal('bharai'));
+            closeBharaiModal.addEventListener('click', () => {
+                bharaiModal.classList.add('hidden');
+            });
+            
+            billBtn.addEventListener('click', () => renderCalculationModal('bill'));
+            closeBillModal.addEventListener('click', () => {
+                billModal.classList.add('hidden');
+            });
+
+            addPartyBtn.addEventListener('click', () => {
+                const name = newPartyName.value.trim();
+                if(name && !partyNames.includes(name)) {
+                    partyNames.push(name);
+                    savePartyNames();
+                    renderPartySelector();
+                    partySelector.value = name;
+                    newPartyName.value = '';
+                }
+            });
+
+            removePartyBtn.addEventListener('click', () => {
+                const selectedParty = partySelector.value;
+                if(selectedParty) {
+                    partyNames = partyNames.filter(p => p !== selectedParty);
+                    savePartyNames();
+                    renderPartySelector();
+                }
+            });
+
+            truckLoaderTab.addEventListener('click', () => {
+                karigaarPage.classList.add('hidden');
+                managerPage.classList.remove('hidden');
+                truckLoaderTab.classList.add('tab-active');
+                karigaarTab.classList.remove('tab-active');
+            });
+
+            karigaarTab.addEventListener('click', () => {
+                managerPage.classList.add('hidden');
+                karigaarPage.classList.remove('hidden');
+                karigaarTab.classList.add('tab-active');
+                truckLoaderTab.classList.remove('tab-active');
+                karigaarPageDate.textContent = `Date: ${new Date().toLocaleDateString('en-IN')}`;
+                updateKarigaarSummary();
+            });
+
+
+            // --- INITIALIZATION ---
+            loadData();
+            loadKarigaarData();
+            loadPartyNames();
+            loadBharaiCosts();
+            renderLayers();
+            renderLayerSelector();
+            renderKarigaarLayers();
+            renderKarigaarNameSelector();
+            renderKarigaarSectionSelector();
+        });
+    </script>
+</body>
+</html>
